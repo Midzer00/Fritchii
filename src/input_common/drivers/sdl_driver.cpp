@@ -13,6 +13,7 @@
 #include "common/thread.h"
 #include "common/vector_math.h"
 #include "input_common/drivers/sdl_driver.h"
+#include "input_common/helpers/dualsense_haptics.h"
 
 namespace InputCommon {
 
@@ -223,6 +224,9 @@ public:
         }
         f32 high_amplitude = vibration.high_amplitude * high_frequency_scale;
 
+        // SDL rumble takes the actuators back from the audio haptics until it is zeroed again.
+        rumble_released_to_haptics = false;
+
         if (sdl_controller) {
             return SDL_RumbleGamepad(sdl_controller.get(), static_cast<u16>(low_amplitude),
                                      static_cast<u16>(high_amplitude), rumble_max_duration_ms);
@@ -260,6 +264,32 @@ public:
         }
 
         return false;
+    }
+
+    bool IsDualSense() const {
+        return sdl_controller &&
+               SDL_GetGamepadType(sdl_controller.get()) == SDL_GAMEPAD_TYPE_PS5;
+    }
+
+    /**
+     * Plays the vibration on the DualSense's audio-driven actuators when that is available.
+     * SDL rumble is stopped while it does: with the rumble at zero, SDL's PS5 driver leaves the
+     * actuators to the audio haptics.
+     */
+    bool HapticsPlay(const Common::Input::VibrationStatus& vibration) {
+        if (vibration.side < 0 || !IsDualSense()) {
+            return false;
+        }
+        if (!DualSenseHaptics::Get().Play(vibration.side, vibration.low_amplitude,
+                                          vibration.low_frequency, vibration.high_amplitude,
+                                          vibration.high_frequency)) {
+            return false;
+        }
+        if (!rumble_released_to_haptics) {
+            SDL_RumbleGamepad(sdl_controller.get(), 0, 0, 0);
+            rumble_released_to_haptics = true;
+        }
+        return true;
     }
 
     void EnableVibration(bool is_enabled) {
@@ -317,6 +347,7 @@ public:
         }
         sdl_joystick.reset(joystick);
         sdl_controller.reset(controller);
+        rumble_released_to_haptics = false;
     }
 
     bool IsJoyconLeft() const {
@@ -427,6 +458,7 @@ private:
     bool has_accel{false};
     bool has_vibration{false};
     bool is_vibration_tested{false};
+    bool rumble_released_to_haptics{false};
     BasicMotion motion;
 };
 
@@ -798,6 +830,12 @@ Common::Input::DriverResult SDLDriver::SetVibration(
     const PadIdentifier& identifier, const Common::Input::VibrationStatus& vibration) {
     const auto joystick =
         GetSDLJoystickByGUID(identifier.guid.RawString(), static_cast<int>(identifier.port));
+
+    // A DualSense can play HD rumble as it is: each band's frequency on its own actuator.
+    if (joystick->HapticsPlay(vibration)) {
+        return Common::Input::DriverResult::Success;
+    }
+
     const auto process_amplitude_exp = [](f32 amplitude, f32 factor) {
         return (amplitude + std::pow(amplitude, factor)) * 0.5f * 0xFFFF;
     };

@@ -206,6 +206,9 @@ struct VibrationStatus {
     f32 high_amplitude{};
     f32 high_frequency{};
     VibrationAmplificationType type;
+    // Which actuator of the emulated controller this is for: 0 = left, 1 = right, -1 = unknown.
+    // Drivers that can drive each side on its own (DualSense audio haptics) use it.
+    s32 side{-1};
 };
 
 // Physical controller LED pattern

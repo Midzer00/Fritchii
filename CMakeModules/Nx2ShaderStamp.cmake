@@ -40,7 +40,9 @@ set(KnownStamps "143b6220486fb09b;3dc8b3ea00f9b392")
 # and "force_early_z || UsesOcclFlagStore()"). vk_graphics_pipeline.cpp gained a draw-time copy
 # of the push constants (ConfigureImpl) and ConfigureAfterOcclPrepass: no create info changed.
 # So the prepared pipelines are 6.1's, with Full on or off.
-set(SameAsReleased "096d887be421a8e2=143b6220486fb09b;6f72127d45416a88=3dc8b3ea00f9b392")
+# Fork CI only (feat/dualsense-hd-haptics): the GitHub runner hashes the unchanged v6.5 sources to
+# 02a309e39046be29; no file hashed here differs from v6.5, so it keeps the Windows release stamp.
+set(SameAsReleased "096d887be421a8e2=143b6220486fb09b;6f72127d45416a88=3dc8b3ea00f9b392;02a309e39046be29=143b6220486fb09b")
 
 # The SHA-256 of a file as if its FRITCHII_STAMP_SKIP blocks weren't there, line endings as in the
 # file. file(READ) gives LF line endings on every platform, so CRLF goes back on before hashing.
